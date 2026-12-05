@@ -4,7 +4,7 @@
 import re, sys
 
 log = open(sys.argv[1], encoding="utf-8", errors="replace").read().splitlines()
-ALL = ["font", "neon"]
+ALL = ["font", "neon", "motion", "vinyl", "bubbles", "audio"]
 bad, core_bad, ours = set(), False, False
 for i, line in enumerate(log):
     if "error:" not in line:
@@ -17,7 +17,15 @@ for i, line in enumerate(log):
         bad.add("font"); hit = True
     if re.search(r"NeonFrame|neonRow", ctx) or "ImageReceiver.java" in line:
         bad.add("neon"); hit = True
-    if "OpenExteraAppearanceActivity" in line and not ({"font", "neon"} & bad):
+    if re.search(r"MotionCues|motionRow", ctx) or "LaunchActivity.java" in line:
+        bad.add("motion"); hit = True
+    if re.search(r"VinylPlayer|vinylRow", ctx) or re.search(r"(CoverImage|PlayerStyle|PlayerSheet)\.java", line):
+        bad.add("vinyl"); hit = True
+    if re.search(r"GiftBubbles|bubblesRow", ctx) or "ProfileGiftsView.java" in line:
+        bad.add("bubbles"); hit = True
+    if re.search(r"AudioEmoji|audioEmojiRow", ctx) or "EmojiAnimationsOverlay.java" in line:
+        bad.add("audio"); hit = True
+    if "OpenExteraAppearanceActivity" in line and not (set(ALL) & bad):
         bad.update(ALL); hit = True
     ours = ours or hit
 remaining = [f for f in ALL if f not in bad]

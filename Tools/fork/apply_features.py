@@ -7,6 +7,12 @@ ROOT = "TMessagesProj/src/main/java/"
 APPEARANCE = ROOT + "app/exteraless/settings/OpenExteraAppearanceActivity.java"
 ANDROID_UTILS = ROOT + "org/telegram/messenger/AndroidUtilities.java"
 IMAGE_RECEIVER = ROOT + "org/telegram/messenger/ImageReceiver.java"
+LAUNCH = ROOT + "org/telegram/ui/LaunchActivity.java"
+PLAYER_STYLE = ROOT + "app/exteraless/player/PlayerStyle.java"
+COVER_IMAGE = ROOT + "app/exteraless/player/CoverImage.java"
+PLAYER_SHEET = ROOT + "app/exteraless/player/PlayerSheet.java"
+GIFTS_VIEW = ROOT + "org/telegram/ui/Stars/ProfileGiftsView.java"
+EMOJI_OVERLAY = ROOT + "org/telegram/ui/EmojiAnimationsOverlay.java"
 
 def patch(path, edits, mark):
     src = open(path, encoding="utf-8").read()
@@ -94,8 +100,126 @@ def neon():
     ], M)
     return ok
 
-FEATURES = {"font": font, "neon": neon}
-wanted = [f.strip() for f in os.environ.get("FORK_FEATURES", "font,neon").split(",") if f.strip()]
+def motion():
+    M = "FORK_MOTION"
+    ok = patch(LAUNCH, [
+        ("    protected void onResume() {\n        super.onResume();\n        WidgetMedia.onAppPaused(false);\n",
+         "    protected void onResume() {\n        super.onResume();\n        app.exteraless.design.MotionCues.install(this); // " + M + "\n        WidgetMedia.onAppPaused(false);\n"),
+    ], M)
+    ok &= patch(APPEARANCE, [
+        ("    private int fabShapeRow;\n",
+         "    private int fabShapeRow;\n    private int motionRow; // " + M + "\n"),
+        ('        useSystemFontsRow = addRow("useSystemFonts");\n',
+         '        useSystemFontsRow = addRow("useSystemFonts");\n        motionRow = addRow("motionCues");\n'),
+        ("    protected void onItemClick(View view, int position, float x, float y) {\n",
+         "    protected void onItemClick(View view, int position, float x, float y) {\n"
+         "        if (position == motionRow) {\n"
+         "            app.exteraless.design.MotionCues.showDialog(this);\n"
+         "            return;\n"
+         "        }\n"),
+        ("            } else if (position == fabShapeRow) {\n                return TYPE_FAB_SHAPE;\n",
+         "            } else if (position == motionRow) {\n                return TYPE_DETAIL_SETTINGS;\n"
+         "            } else if (position == fabShapeRow) {\n                return TYPE_FAB_SHAPE;\n"),
+        ("                    TextDetailSettingsCell cell = (TextDetailSettingsCell) holder.itemView;\n",
+         "                    TextDetailSettingsCell cell = (TextDetailSettingsCell) holder.itemView;\n"
+         "                    if (position == motionRow) {\n"
+         "                        cell.setTextAndValueAndIcon(\"Режим «В поездке»\", app.exteraless.design.MotionCues.describe(), R.drawable.msg_sticker, true);\n"
+         "                        break;\n"
+         "                    }\n"),
+    ], M)
+    return ok
+
+def vinyl():
+    M = "FORK_VINYL"
+    ok = patch(PLAYER_STYLE, [
+        ("    public static int coverStyle() {\n        int value = item(AppearanceConfig.playerCoverStyle).Int();\n",
+         "    public static int coverStyle() {\n        if (app.exteraless.design.VinylPlayer.isEnabled()) { // " + M + "\n            return COVER_DISC;\n        }\n"
+         "        int value = item(AppearanceConfig.playerCoverStyle).Int();\n"),
+        ("        return item(AppearanceConfig.playerDiscSpin).Bool();",
+         "        return app.exteraless.design.VinylPlayer.isEnabled() || item(AppearanceConfig.playerDiscSpin).Bool();"),
+    ], M)
+    ok &= patch(COVER_IMAGE, [
+        ("    protected void onDraw(Canvas canvas) {\n        if (!getImageReceiver().hasBitmapImage()) {\n",
+         "    protected void onDraw(Canvas canvas) {\n        if (disc && app.exteraless.design.VinylPlayer.isEnabled()) { // " + M + "\n"
+         "            app.exteraless.design.VinylPlayer.draw(this, canvas, getImageReceiver());\n            return;\n        }\n"
+         "        if (!getImageReceiver().hasBitmapImage()) {\n"),
+    ], M)
+    ok &= patch(PLAYER_SHEET, [
+        ("spinAnimator.setDuration(16000);",
+         "spinAnimator.setDuration(app.exteraless.design.VinylPlayer.isEnabled() ? 3600 : 16000); // " + M),
+    ], M)
+    ok &= patch(APPEARANCE, [
+        ("    private int fabShapeRow;\n",
+         "    private int fabShapeRow;\n    private int vinylRow; // " + M + "\n"),
+        ('        useSystemFontsRow = addRow("useSystemFonts");\n',
+         '        useSystemFontsRow = addRow("useSystemFonts");\n        vinylRow = addRow("vinylPlayer");\n'),
+        ("    protected void onItemClick(View view, int position, float x, float y) {\n",
+         "    protected void onItemClick(View view, int position, float x, float y) {\n"
+         "        if (position == vinylRow) {\n"
+         "            app.exteraless.design.VinylPlayer.showDialog(this);\n"
+         "            return;\n"
+         "        }\n"),
+        ("            } else if (position == fabShapeRow) {\n                return TYPE_FAB_SHAPE;\n",
+         "            } else if (position == vinylRow) {\n                return TYPE_DETAIL_SETTINGS;\n"
+         "            } else if (position == fabShapeRow) {\n                return TYPE_FAB_SHAPE;\n"),
+        ("                    TextDetailSettingsCell cell = (TextDetailSettingsCell) holder.itemView;\n",
+         "                    TextDetailSettingsCell cell = (TextDetailSettingsCell) holder.itemView;\n"
+         "                    if (position == vinylRow) {\n"
+         "                        cell.setTextAndValueAndIcon(\"Винил в плеере\", app.exteraless.design.VinylPlayer.describe(), R.drawable.msg_sticker, true);\n"
+         "                        break;\n"
+         "                    }\n"),
+    ], M)
+    return ok
+
+def appearance_row(M, field, key, cls, title):
+    return patch(APPEARANCE, [
+        ("    private int fabShapeRow;\n",
+         "    private int fabShapeRow;\n    private int " + field + "; // " + M + "\n"),
+        ('        useSystemFontsRow = addRow("useSystemFonts");\n',
+         '        useSystemFontsRow = addRow("useSystemFonts");\n        ' + field + ' = addRow("' + key + '");\n'),
+        ("    protected void onItemClick(View view, int position, float x, float y) {\n",
+         "    protected void onItemClick(View view, int position, float x, float y) {\n"
+         "        if (position == " + field + ") {\n"
+         "            app.exteraless.design." + cls + ".showDialog(this);\n"
+         "            return;\n"
+         "        }\n"),
+        ("            } else if (position == fabShapeRow) {\n                return TYPE_FAB_SHAPE;\n",
+         "            } else if (position == " + field + ") {\n                return TYPE_DETAIL_SETTINGS;\n"
+         "            } else if (position == fabShapeRow) {\n                return TYPE_FAB_SHAPE;\n"),
+        ("                    TextDetailSettingsCell cell = (TextDetailSettingsCell) holder.itemView;\n",
+         "                    TextDetailSettingsCell cell = (TextDetailSettingsCell) holder.itemView;\n"
+         "                    if (position == " + field + ") {\n"
+         "                        cell.setTextAndValueAndIcon(\"" + title + "\", app.exteraless.design." + cls + ".describe(), R.drawable.msg_sticker, true);\n"
+         "                        break;\n"
+         "                    }\n"),
+    ], M)
+
+def bubbles():
+    M = "FORK_BUBBLES"
+    ok = patch(GIFTS_VIEW, [
+        ("            if (emojiDrawable != null) {\n                final int sz = dp(24);",
+         "            app.exteraless.design.GiftBubbles.draw(canvas, color, alpha); // " + M + "\n"
+         "            if (emojiDrawable != null) {\n                final int sz = dp(24);"),
+        ("final float scale = ascale * bounce.getScale(0.1f);",
+         "final float scale = ascale * bounce.getScale(0.1f) * app.exteraless.design.GiftBubbles.scale();"),
+    ], M)
+    ok &= appearance_row(M, "bubblesRow", "giftBubbles", "GiftBubbles", "Пузыри подарков в профиле")
+    return ok
+
+def audio():
+    M = "FORK_AUDIO"
+    ok = patch(EMOJI_OVERLAY, [
+        ("    public boolean onTapItem(ChatMessageCell view, ChatActivity chatActivity, boolean userTapped) {\n",
+         "    public boolean onTapItem(ChatMessageCell view, ChatActivity chatActivity, boolean userTapped) {\n"
+         "        if (userTapped && view != null && view.getMessageObject() != null) { // " + M + "\n"
+         "            app.exteraless.design.AudioEmoji.onTap(view.getMessageObject().getStickerEmoji());\n"
+         "        }\n"),
+    ], M)
+    ok &= appearance_row(M, "audioEmojiRow", "audioEmoji", "AudioEmoji", "Аудио-эмодзи")
+    return ok
+
+FEATURES = {"font": font, "neon": neon, "motion": motion, "vinyl": vinyl, "bubbles": bubbles, "audio": audio}
+wanted = [f.strip() for f in os.environ.get("FORK_FEATURES", "font,neon,motion,vinyl,bubbles,audio").split(",") if f.strip()]
 ok = True
 for name in wanted:
     if name in FEATURES:
