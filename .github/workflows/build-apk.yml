@@ -1,0 +1,105 @@
+# Сборка APK форка. Запуск: Actions -> Build APK -> Run workflow. Результат: Releases.
+name: Build APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      abi:
+        description: 'arm64-v8a (быстро) или universal'
+        default: 'arm64-v8a'
+      app_name:
+        description: 'Название приложения (пусто = не менять)'
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      NATIVE_TARGET: ${{ inputs.abi || 'arm64-v8a' }}
+      CCACHE_MAXSIZE: "2G"
+      # Необязательно: свои ключи Telegram (Settings -> Secrets and variables -> Actions)
+      TELEGRAM_APP_ID: ${{ secrets.TELEGRAM_APP_ID }}
+      TELEGRAM_APP_HASH: ${{ secrets.TELEGRAM_APP_HASH }}
+    steps:
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc 2>/dev/null || true
+
+      - name: Checkout (with submodules)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          submodules: recursive
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Point Chaquopy at Python 3.11
+        run: echo "CHAQUOPY_BUILD_PYTHON=$(which python3.11 || which python)" >> $GITHUB_ENV
+
+      - uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: android-ndk-${{ env.NATIVE_TARGET }}
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "build-tools;36.0.0 ndk;27.2.12479018 platforms;android-37.0"
+
+      - name: Native build deps
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends --yes nasm
+
+      - name: Fork patches
+        run: bash tools/fork/apply_fork_patches.sh "${{ inputs.app_name }}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Compile check of design core (removed if broken)
+        run: |
+          AJAR=$(ls "$ANDROID_HOME"/platforms/android-37*/android.jar | head -1)
+          D=TMessagesProj/src/main/java/app/exteraless/design
+          rm -rf /tmp/ov && mkdir -p /tmp/ov
+          if javac -Xlint:none -d /tmp/ov -cp "$AJAR" $D/*.java; then
+            echo "design core: compiles, kept" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            rm -rf "$D"
+            echo "design core: compile errors, REMOVED from this build" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: sdk.dir
+        run: echo "sdk.dir=${ANDROID_HOME}" >> local.properties
+
+      - name: Build APK
+        run: ./gradlew TMessagesProj:assembleRelease --stacktrace
+
+      - name: Collect APK
+        run: |
+          mkdir -p dist
+          cp TMessagesProj/build/outputs/apk/release/*.apk dist/
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: dist/*.apk
+
+      - name: Publish to Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="build-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" dist/*.apk --repo "$GITHUB_REPOSITORY" \
+            --title "Build #${GITHUB_RUN_NUMBER}" \
+            --notes "Debug-signed APK (${NATIVE_TARGET}). Details in the run summary."
