@@ -1,0 +1,9 @@
+name: Release Build
+# Отключено в этом форке (оригинальный workflow Exteraless публиковал сборки в чужой канал). Используй "Build APK".
+on:
+  workflow_dispatch:
+jobs:
+  disabled:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Disabled in this fork. Use the Build APK workflow."
