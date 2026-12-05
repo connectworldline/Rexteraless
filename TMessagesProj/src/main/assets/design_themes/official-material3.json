@@ -1,0 +1,15 @@
+{"format":"exteraless-theme","schemaVersion":1,
+ "meta":{"id":"official.material3","name":"Material 3","author":"official","description":"Pixel-like M3 with dynamic color"},
+ "base":"material3",
+ "colors":{"mode":"dynamic","seed":"#6750A4"},
+ "components":{
+  "buttons":{"system":"material3","cornerRadius":20},
+  "panels":{"system":"material3","cornerRadius":28,"blur":0,"opacity":1.0},
+  "navigation":{"system":"material3"},
+  "dialogs":{"system":"material3","cornerRadius":28},
+  "switches":{"system":"material3"},
+  "sliders":{"system":"material3"},
+  "avatars":{"system":"material3","shape":"circle","frame":{"type":"none"}},
+  "player":{"system":"material3","visualizer":"pixel"}},
+ "fonts":{"ui":{"source":"system"}},
+ "effects":{"animations":"standard","reduceEffects":false}}
