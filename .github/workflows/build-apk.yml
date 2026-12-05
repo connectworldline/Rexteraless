@@ -63,26 +63,70 @@ jobs:
       - name: Native build deps
         run: sudo apt-get update && sudo apt-get install --no-install-recommends --yes nasm
 
-      - name: Fork patches
+      - name: Fork patches (safe)
         run: bash tools/fork/apply_fork_patches.sh "${{ inputs.app_name }}" | tee -a "$GITHUB_STEP_SUMMARY"
 
-      - name: Compile check of design core (removed if broken)
-        run: |
-          AJAR=$(ls "$ANDROID_HOME"/platforms/android-37*/android.jar | head -1)
-          D=TMessagesProj/src/main/java/app/exteraless/design
-          rm -rf /tmp/ov && mkdir -p /tmp/ov
-          if javac -Xlint:none -d /tmp/ov -cp "$AJAR" $D/*.java; then
-            echo "design core: compiles, kept" | tee -a "$GITHUB_STEP_SUMMARY"
-          else
-            rm -rf "$D"
-            echo "design core: compile errors, REMOVED from this build" | tee -a "$GITHUB_STEP_SUMMARY"
-          fi
+      - name: Feature patches (font, neon avatar frame)
+        continue-on-error: true
+        run: python3 tools/fork/apply_features.py | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: sdk.dir
         run: echo "sdk.dir=${ANDROID_HOME}" >> local.properties
 
-      - name: Build APK
+      - name: Build APK (attempt 1, with features)
+        id: b1
+        continue-on-error: true
+        run: ./gradlew TMessagesProj:assembleRelease --stacktrace 2>&1 | tee build-attempt1.log
+
+      - name: Save error tail of attempt 1
+        if: steps.b1.outcome == 'failure'
+        run: |
+          tail -n 400 build-attempt1.log > error-tail.log
+          echo "ATTEMPT 1 FAILED, see artifact error-tail" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.b1.outcome == 'failure'
+        with:
+          name: error-tail
+          path: error-tail.log
+
+      - name: Which feature broke?
+        id: ours
+        if: steps.b1.outcome == 'failure'
+        run: python3 tools/fork/decide.py build-attempt1.log | tee -a "$GITHUB_OUTPUT" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Fallback 1 - drop broken features only
+        if: steps.b1.outcome == 'failure' && steps.ours.outputs.ours == 'true'
+        run: bash tools/fork/revert_features.sh "${{ steps.ours.outputs.remaining }}" "${{ steps.ours.outputs.core_bad }}" "${{ inputs.app_name }}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Build APK (attempt 2)
+        id: b2
+        if: steps.b1.outcome == 'failure' && steps.ours.outputs.ours == 'true'
+        continue-on-error: true
+        run: ./gradlew TMessagesProj:assembleRelease --stacktrace 2>&1 | tee build-attempt2.log
+
+      - name: Fallback 2 - plain fork
+        if: steps.b2.outcome == 'failure'
+        run: |
+          tail -n 400 build-attempt2.log > error-tail2.log
+          bash tools/fork/revert_features.sh "" "true" "${{ inputs.app_name }}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.b2.outcome == 'failure'
+        with:
+          name: error-tail-attempt2
+          path: error-tail2.log
+
+      - name: Build APK (attempt 3, plain fork)
+        id: b3
+        if: steps.b2.outcome == 'failure'
         run: ./gradlew TMessagesProj:assembleRelease --stacktrace
+
+      - name: Fail if no build succeeded
+        if: steps.b1.outcome != 'success' && steps.b2.outcome != 'success' && steps.b3.outcome != 'success'
+        run: |
+          echo "Build failed (not caused by our code, or all fallbacks failed). Send the error-tail artifact." | tee -a "$GITHUB_STEP_SUMMARY"
+          exit 1
 
       - name: Collect APK
         run: |
