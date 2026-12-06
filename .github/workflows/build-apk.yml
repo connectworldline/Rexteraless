@@ -134,6 +134,17 @@ jobs:
           echo "Build failed (not caused by our code, or all fallbacks failed). Send the error-tail artifact." | tee -a "$GITHUB_STEP_SUMMARY"
           exit 1
 
+      - name: Privacy check (is Crashlytics on the classpath?)
+        if: always()
+        continue-on-error: true
+        run: |
+          ./gradlew :TMessagesProj:dependencies --configuration releaseRuntimeClasspath 2>/dev/null | grep -i crashlytics > crashlytics-deps.txt || true
+          if [ -s crashlytics-deps.txt ]; then
+            echo "PRIVACY CHECK: Crashlytics library is STILL on the classpath (dormant, not initialised)" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "PRIVACY CHECK: Crashlytics is NOT in the build" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Collect APK
         run: |
           mkdir -p dist
