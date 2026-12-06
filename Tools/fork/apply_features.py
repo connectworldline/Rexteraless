@@ -132,11 +132,8 @@ def motion():
 def vinyl():
     M = "FORK_VINYL"
     ok = patch(PLAYER_STYLE, [
-        ("    public static int coverStyle() {\n        int value = item(AppearanceConfig.playerCoverStyle).Int();\n",
-         "    public static int coverStyle() {\n        if (app.exteraless.design.VinylPlayer.isEnabled()) { // " + M + "\n            return COVER_DISC;\n        }\n"
-         "        int value = item(AppearanceConfig.playerCoverStyle).Int();\n"),
         ("        return item(AppearanceConfig.playerDiscSpin).Bool();",
-         "        return app.exteraless.design.VinylPlayer.isEnabled() || item(AppearanceConfig.playerDiscSpin).Bool();"),
+         "        return app.exteraless.design.VinylPlayer.isEnabled() || item(AppearanceConfig.playerDiscSpin).Bool(); // " + M),
     ], M)
     ok &= patch(COVER_IMAGE, [
         ("    protected void onDraw(Canvas canvas) {\n        if (!getImageReceiver().hasBitmapImage()) {\n",
@@ -218,8 +215,17 @@ def audio():
     ok &= appearance_row(M, "audioEmojiRow", "audioEmoji", "AudioEmoji", "Аудио-эмодзи")
     return ok
 
-FEATURES = {"font": font, "neon": neon, "motion": motion, "vinyl": vinyl, "bubbles": bubbles, "audio": audio}
-wanted = [f.strip() for f in os.environ.get("FORK_FEATURES", "font,neon,motion,vinyl,bubbles,audio").split(",") if f.strip()]
+def season():
+    M = "FORK_SEASON"
+    ok = patch(LAUNCH, [
+        ("    protected void onResume() {\n        super.onResume();\n",
+         "    protected void onResume() {\n        super.onResume();\n        app.exteraless.design.SeasonalTheme.install(this); // " + M + "\n"),
+    ], M)
+    ok &= appearance_row(M, "seasonRow", "seasonalTheme", "SeasonalTheme", "Сезонное оформление")
+    return ok
+
+FEATURES = {"font": font, "neon": neon, "motion": motion, "vinyl": vinyl, "bubbles": bubbles, "audio": audio, "season": season}
+wanted = [f.strip() for f in os.environ.get("FORK_FEATURES", "font,neon,motion,vinyl,bubbles,audio,season").split(",") if f.strip()]
 ok = True
 for name in wanted:
     if name in FEATURES:

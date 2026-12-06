@@ -4,13 +4,15 @@
 import re, sys
 
 log = open(sys.argv[1], encoding="utf-8", errors="replace").read().splitlines()
-ALL = ["font", "neon", "motion", "vinyl", "bubbles", "audio"]
-bad, core_bad, ours = set(), False, False
+ALL = ["font", "neon", "motion", "vinyl", "bubbles", "audio", "season"]
+bad, core_bad, ours, privacy_bad = set(), False, False, False
 for i, line in enumerate(log):
-    if "error:" not in line:
+    if "error:" not in line and "Duplicate class" not in line:
         continue
     ctx = " ".join(log[i:i + 4])
     hit = False
+    if re.search(r"crashlytics", ctx, re.I):
+        privacy_bad = hit = True
     if re.search(r"ThemeSpec|ThemeFormatException|DesignSystemId", line):
         core_bad = hit = True
     if re.search(r"CustomFont|customFont", ctx) or "AndroidUtilities.java" in line:
@@ -25,6 +27,8 @@ for i, line in enumerate(log):
         bad.add("bubbles"); hit = True
     if re.search(r"AudioEmoji|audioEmojiRow", ctx) or "EmojiAnimationsOverlay.java" in line:
         bad.add("audio"); hit = True
+    if re.search(r"SeasonalTheme|seasonRow", ctx):
+        bad.add("season"); hit = True
     if "OpenExteraAppearanceActivity" in line and not (set(ALL) & bad):
         bad.update(ALL); hit = True
     ours = ours or hit
@@ -32,3 +36,4 @@ remaining = [f for f in ALL if f not in bad]
 print("ours=" + ("true" if ours else "false"))
 print("remaining=" + ",".join(remaining))
 print("core_bad=" + ("true" if core_bad else "false"))
+print("privacy=" + ("false" if privacy_bad else "true"))
