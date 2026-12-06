@@ -78,7 +78,9 @@ jobs:
       - name: Build APK (attempt 1, with features)
         id: b1
         continue-on-error: true
-        run: ./gradlew TMessagesProj:assembleRelease --stacktrace 2>&1 | tee build-attempt1.log
+        run: |
+          set -o pipefail
+          ./gradlew TMessagesProj:assembleRelease --stacktrace 2>&1 | tee build-attempt1.log
 
       - name: Save error tail of attempt 1
         if: steps.b1.outcome == 'failure'
@@ -105,7 +107,9 @@ jobs:
         id: b2
         if: steps.b1.outcome == 'failure' && steps.ours.outputs.ours == 'true'
         continue-on-error: true
-        run: ./gradlew TMessagesProj:assembleRelease --stacktrace 2>&1 | tee build-attempt2.log
+        run: |
+          set -o pipefail
+          ./gradlew TMessagesProj:assembleRelease --stacktrace 2>&1 | tee build-attempt2.log
 
       - name: Fallback 2 - plain fork
         if: steps.b2.outcome == 'failure'
@@ -133,7 +137,11 @@ jobs:
       - name: Collect APK
         run: |
           mkdir -p dist
-          cp TMessagesProj/build/outputs/apk/release/*.apk dist/
+          find TMessagesProj/build/outputs -name '*.apk' -exec cp {} dist/ \;
+          if ! ls dist/*.apk >/dev/null 2>&1; then
+            echo "No APK found. Build outputs:"; find TMessagesProj/build/outputs -maxdepth 4 | head -40
+            exit 1
+          fi
           ls -la dist
 
       - uses: actions/upload-artifact@v4
