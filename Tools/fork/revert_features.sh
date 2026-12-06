@@ -15,7 +15,7 @@ if [ "$PRIVACY" = "true" ]; then
   python3 tools/fork/apply_privacy.py
 else
   # без правок Gradle библиотека Crashlytics вернётся, значит наши пустые классы-заглушки надо убрать
-  rm -rf TMessagesProj/src/main/java/com/google/firebase/crashlytics
+  rm -rf TMessagesProj/src/main/java/app/exteraless/privacy TMessagesProj/src/main/java/com/google/firebase/crashlytics
   echo "[privacy] reverted (Crashlytics library is back)"
 fi
 if [ -n "$REMAINING" ]; then FORK_FEATURES="$REMAINING" python3 tools/fork/apply_features.py; fi

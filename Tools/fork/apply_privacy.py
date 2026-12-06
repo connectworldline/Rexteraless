@@ -36,6 +36,22 @@ ok &= edit("TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraOtherA
     ('        crashReportsRow = addRow("crashReports");\n', "        crashReportsRow = -1; // FORK_PRIVACY\n"),
 ], "FORK_PRIVACY")
 
+
+# Заглушки живут в своём пакете: классы библиотеки и наши не могут столкнуться (R8: "defined multiple times").
+import os, shutil
+OLD_SHIMS = "TMessagesProj/src/main/java/com/google/firebase/crashlytics"
+if os.path.isdir(OLD_SHIMS):
+    shutil.rmtree(OLD_SHIMS)
+    print("[privacy] removed old shim classes with library package names")
+J = "TMessagesProj/src/main/java/"
+IMP_F = "import com.google.firebase.crashlytics.FirebaseCrashlytics;\n"
+IMP_K = "import com.google.firebase.crashlytics.CustomKeysAndValues;\n"
+NEW_F = "import app.exteraless.privacy.FirebaseCrashlytics; // FORK_PRIVACY_IMPORT\n"
+NEW_K = "import app.exteraless.privacy.CustomKeysAndValues;\n"
+ok &= edit(J + "org/telegram/messenger/ApplicationLoader.java", [(IMP_F, NEW_F)], "FORK_PRIVACY_IMPORT")
+ok &= edit(J + "app/exteraless/crash/CrashLog.java", [(IMP_K, NEW_K), (IMP_F, NEW_F)], "FORK_PRIVACY_IMPORT")
+ok &= edit(J + "app/exteraless/settings/OpenExteraOtherActivity.java", [(IMP_F, NEW_F)], "FORK_PRIVACY_IMPORT")
+
 # Crashlytics мог прийти транзитивно (R8: "defined multiple times"). Исключаем библиотеку из ВСЕХ конфигураций.
 GRADLE = "TMessagesProj/build.gradle"
 EXCLUDE = """
