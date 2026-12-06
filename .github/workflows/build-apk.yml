@@ -63,8 +63,10 @@ jobs:
       - name: Native build deps
         run: sudo apt-get update && sudo apt-get install --no-install-recommends --yes nasm
 
-      - name: Fork patches (safe)
-        run: bash tools/fork/apply_fork_patches.sh "${{ inputs.app_name }}" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Fork patches (safe + privacy)
+        run: |
+          bash tools/fork/apply_fork_patches.sh "${{ inputs.app_name }}" | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 tools/fork/apply_privacy.py | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Feature patches (all features)
         continue-on-error: true
@@ -97,7 +99,7 @@ jobs:
 
       - name: Fallback 1 - drop broken features only
         if: steps.b1.outcome == 'failure' && steps.ours.outputs.ours == 'true'
-        run: bash tools/fork/revert_features.sh "${{ steps.ours.outputs.remaining }}" "${{ steps.ours.outputs.core_bad }}" "${{ inputs.app_name }}" | tee -a "$GITHUB_STEP_SUMMARY"
+        run: bash tools/fork/revert_features.sh "${{ steps.ours.outputs.remaining }}" "${{ steps.ours.outputs.core_bad }}" "${{ inputs.app_name }}" "${{ steps.ours.outputs.privacy }}" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Build APK (attempt 2)
         id: b2
@@ -109,7 +111,7 @@ jobs:
         if: steps.b2.outcome == 'failure'
         run: |
           tail -n 400 build-attempt2.log > error-tail2.log
-          bash tools/fork/revert_features.sh "" "true" "${{ inputs.app_name }}" | tee -a "$GITHUB_STEP_SUMMARY"
+          bash tools/fork/revert_features.sh "" "true" "${{ inputs.app_name }}" "false" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         if: steps.b2.outcome == 'failure'
