@@ -32,6 +32,10 @@ for i, line in enumerate(log):
     if "OpenExteraAppearanceActivity" in line and not (set(ALL) & bad):
         bad.update(ALL); hit = True
     ours = ours or hit
+# Ошибки Gradle/R8 без "error:" (например, дубликаты классов Crashlytics)
+whole = "\n".join(log)
+if re.search(r"crashlytics", whole, re.I) and re.search(r"defined multiple times|Duplicate class|crashlytics.*(not found|could not)", whole, re.I):
+    privacy_bad = ours = True
 remaining = [f for f in ALL if f not in bad]
 print("ours=" + ("true" if ours else "false"))
 print("remaining=" + ",".join(remaining))

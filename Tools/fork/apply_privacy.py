@@ -35,4 +35,22 @@ ok &= edit("TMessagesProj/src/main/java/tw/nekomimi/nekogram/utils/AndroidUtil.j
 ok &= edit("TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraOtherActivity.java", [
     ('        crashReportsRow = addRow("crashReports");\n', "        crashReportsRow = -1; // FORK_PRIVACY\n"),
 ], "FORK_PRIVACY")
+
+# Crashlytics мог прийти транзитивно (R8: "defined multiple times"). Исключаем библиотеку из ВСЕХ конфигураций.
+GRADLE = "TMessagesProj/build.gradle"
+EXCLUDE = """
+// FORK_PRIVACY_EXCLUDE: Crashlytics must never be on the classpath (telemetry-free build)
+configurations.configureEach {
+    exclude group: 'com.google.firebase', module: 'firebase-crashlytics'
+    exclude group: 'com.google.firebase', module: 'firebase-crashlytics-ndk'
+    exclude group: 'com.google.firebase', module: 'firebase-crashlytics-buildtools'
+}
+"""
+g = open(GRADLE, encoding="utf-8").read()
+if "FORK_PRIVACY_EXCLUDE" in g:
+    print(f"[privacy] {GRADLE}: exclude already present")
+else:
+    open(GRADLE, "w", encoding="utf-8").write(g.rstrip("\n") + "\n" + EXCLUDE)
+    print(f"[privacy] {GRADLE}: crashlytics excluded from all configurations")
+
 sys.exit(0 if ok else 1)
