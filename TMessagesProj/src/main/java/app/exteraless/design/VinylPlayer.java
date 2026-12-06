@@ -22,7 +22,7 @@ import java.util.WeakHashMap;
 /**
  * Виниловая пластинка вместо обычной обложки в плеере: чёрный диск с канавками, дорожками, бликом и
  * наклейкой в центре, где показывается обложка трека. Подключается через стиль «диск» плеера Exteraless
- * (PlayerStyle.coverStyle возвращает диск, пока винил включён). Вращение уже есть в плеере (updateSpin).
+ * (рисуется, когда в плеере выбрана обложка «диск» и винил включён). Вращение уже есть в плеере (updateSpin).
  */
 public final class VinylPlayer {
     private static final String PREFS = "ultimate_design";
@@ -43,7 +43,7 @@ public final class VinylPlayer {
         int v = enabled;
         if (v < 0) {
             try {
-                v = prefs().getBoolean(KEY, false) ? 1 : 0;
+                v = prefs().getBoolean(KEY, true) ? 1 : 0;
             } catch (Throwable t) {
                 v = 0;
             }
@@ -62,7 +62,7 @@ public final class VinylPlayer {
             return;
         }
         AlertDialog.Builder builder = new AlertDialog.Builder(activity);
-        builder.setTitle("Винил в плеере");
+        builder.setTitle("Винил для стиля «диск»");
         builder.setItems(new CharSequence[]{"Выключить", "Включить"}, (dialog, which) -> {
             enabled = which;
             try {
@@ -71,7 +71,7 @@ public final class VinylPlayer {
             }
             RENDERERS.clear();
             Toast.makeText(ApplicationLoader.applicationContext,
-                    which == 1 ? "Винил включён. Откроется при следующем запуске плеера" : "Винил выключен",
+                    which == 1 ? "Винил включён. В настройках плеера выбери вид обложки «диск»" : "Винил выключен: диск как раньше",
                     Toast.LENGTH_LONG).show();
         });
         builder.setNegativeButton("Отмена", null);
